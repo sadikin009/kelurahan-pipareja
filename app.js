@@ -16,29 +16,21 @@ async function muatLayanan() {
   semuaLayanan = data || [];
 }
 
-// Hanya memuat laporan milik No. HP yang bersangkutan
-async function muatLaporanSaya(noHp) {
+async function muatLaporanTerbaru() {
   const wadah = document.getElementById("daftarLaporan");
-  if (!noHp) {
-    wadah.innerHTML = `<p class="text-slate-400 italic">Masukkan No. HP Anda di atas untuk melihat riwayat pengajuan Anda.</p>`;
-    return;
-  }
-
-  wadah.innerHTML = `<p class="text-slate-400">Mencari data Anda...</p>`;
-
   const { data, error } = await db
     .from("laporan_warga")
     .select("*")
-    .eq("no_hp", noHp)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(5);
 
   if (error) {
-    wadah.innerHTML = `<p class="text-rose-500">Gagal memuat data: ${error.message}</p>`;
+    wadah.innerHTML = `<p class="text-rose-500">Gagal memuat riwayat: ${error.message}</p>`;
     return;
   }
 
   if (!data || data.length === 0) {
-    wadah.innerHTML = `<p class="text-slate-500 italic">Tidak ditemukan pengajuan atau pengaduan dengan No. HP <strong>${noHp}</strong>.</p>`;
+    wadah.innerHTML = `<p class="text-slate-400 italic">Belum ada pengajuan atau pengaduan yang masuk.</p>`;
     return;
   }
 
@@ -62,7 +54,7 @@ async function muatLaporanSaya(noHp) {
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <p class="font-semibold text-slate-800">${item.rekomendasi_terpilih}</p>
-            <p class="text-xs text-slate-500">Pemohon: ${item.nama_warga} (${item.rt_rw}) • "${item.keluhan_atau_kebutuhan}"</p>
+            <p class="text-xs text-slate-500">Oleh: ${item.nama_warga} (${item.rt_rw}) • "${item.keluhan_atau_kebutuhan}"</p>
           </div>
           <div class="flex items-center gap-2 self-start sm:self-center">
             <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${warnaStatus}">${item.status}</span>
@@ -141,20 +133,19 @@ window.pilihAlternatif = function (idx) {
   }
 };
 
-// Kirim pengajuan & simpan No HP ke memori browser HP pengaju
+// Kirim langsung ke Supabase
 document.getElementById("formOtomatis").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = document.getElementById("btnKirimLaporan");
   btn.disabled = true;
   btn.textContent = "Mengirim...";
 
-  const noHp = document.getElementById("noHp").value.trim();
   const rekomendasi = document.getElementById("hiddenRekomendasi").value || "Lainnya / Umum";
   const skor = parseFloat(document.getElementById("hiddenSkor").value) || 0;
 
   const payload = {
     nama_warga: document.getElementById("namaWarga").value.trim(),
-    no_hp: noHp,
+    no_hp: document.getElementById("noHp").value.trim(),
     rt_rw: document.getElementById("rtRw").value.trim(),
     keluhan_atau_kebutuhan: document.getElementById("inputKeluhan").value.trim(),
     rekomendasi_terpilih: rekomendasi,
@@ -172,21 +163,10 @@ document.getElementById("formOtomatis").addEventListener("submit", async (e) => 
     return;
   }
 
-  localStorage.setItem("no_hp_warga", noHp);
-  document.getElementById("cekNoHp").value = noHp;
-
   alert("Terkirim! Pengajuan Anda otomatis masuk dan menunggu konfirmasi Admin Kelurahan.");
   document.getElementById("formOtomatis").reset();
   document.getElementById("boxRekomendasiOtomatis").classList.add("hidden");
-  muatLaporanSaya(noHp);
-});
-
-// Form Cek Status berdasarkan No. HP
-document.getElementById("formCekStatus").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const noHp = document.getElementById("cekNoHp").value.trim();
-  localStorage.setItem("no_hp_warga", noHp);
-  muatLaporanSaya(noHp);
+  muatLaporanTerbaru();
 });
 
 // Fungsi Generate & Download Surat Resmi PDF
@@ -202,6 +182,7 @@ window.unduhSuratPDF = function (idx) {
     year: "numeric"
   });
 
+  // Kop Surat Resmi
   doc.setFont("times", "bold");
   doc.setFontSize(14);
   doc.text("PEMERINTAH KOTA PALEMBANG", 105, 20, { align: "center" });
@@ -217,6 +198,7 @@ window.unduhSuratPDF = function (idx) {
   doc.setLineWidth(0.2);
   doc.line(20, 45.5, 190, 45.5);
 
+  // Judul & Nomor Surat
   doc.setFont("times", "bold");
   doc.setFontSize(13);
   doc.text(item.rekomendasi_terpilih.toUpperCase(), 105, 58, { align: "center" });
@@ -224,6 +206,7 @@ window.unduhSuratPDF = function (idx) {
   doc.setFontSize(11);
   doc.text(`Nomor: 470 / ${item.id} / PR / ${new Date().getFullYear()}`, 105, 65, { align: "center" });
 
+  // Isi Surat
   doc.text("Yang bertanda tangan di bawah ini, Lurah Pipa Reja Kecamatan Kemuning Kota Palembang,", 20, 80);
   doc.text("dengan ini menerangkan dan mengonfirmasi permohonan/pengaduan dari warga:", 20, 87);
 
@@ -245,6 +228,7 @@ window.unduhSuratPDF = function (idx) {
   const posisiTtd = 185;
   doc.text("Demikian surat keterangan/bukti layanan ini diterbitkan untuk dipergunakan sebagaimana mestinya.", 20, posisiTtd - 12);
 
+  // Tanda Tangan
   doc.text(`Palembang, ${tanggal}`, 130, posisiTtd + 5);
   doc.text("Lurah Pipa Reja,", 130, posisiTtd + 12);
   doc.setFont("times", "bold");
@@ -256,10 +240,7 @@ window.unduhSuratPDF = function (idx) {
   doc.save(namaFile);
 };
 
-// Muat layanan & otomatis tampilkan riwayat jika HP ini sebelumnya pernah mengajukan
+document.getElementById("btnRefreshLaporan").addEventListener("click", muatLaporanTerbaru);
+
 muatLayanan();
-const noHpTersimpan = localStorage.getItem("no_hp_warga");
-if (noHpTersimpan) {
-  document.getElementById("cekNoHp").value = noHpTersimpan;
-  muatLaporanSaya(noHpTersimpan);
-}
+muatLaporanTerbaru();
