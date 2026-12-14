@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Admin - Kelurahan Pipa Reja</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <!-- Header -->
+  <header class="bg-slate-900 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div>
+        <p class="text-xs text-emerald-400 font-semibold uppercase">Panel Petugas Kelurahan</p>
+        <h1 class="text-lg sm:text-xl font-bold">Admin Kelurahan Pipa Reja</h1>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="text-xs sm:text-sm bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg">Halaman Warga</a>
+        <button id="btnLogout" class="hidden text-xs sm:text-sm bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-lg cursor-pointer">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <!-- Form Login Admin -->
+    <section id="sectionLogin" class="max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mt-8">
+      <h2 class="text-lg font-bold text-slate-800 mb-1">Login Admin Kelurahan</h2>
+      <p class="text-xs text-slate-500 mb-4">Masuk untuk mengelola pengaduan warga dan data layanan.</p>
+
+      <form id="formLogin" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+          <input type="text" id="loginUser" required placeholder="admin"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+          <input type="password" id="loginPass" required placeholder="••••••••"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <button type="submit"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm cursor-pointer">
+          Masuk ke Dashboard
+        </button>
+      </form>
+    </section>
+
+    <!-- Dashboard Admin (Muncul setelah Login) -->
+    <section id="sectionDashboard" class="hidden space-y-6">
+      <!-- Ringkasan Statistik -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <p class="text-xs text-slate-500">Total Masuk</p>
+          <p id="statTotal" class="text-2xl font-bold text-slate-800">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <p class="text-xs text-amber-600">Menunggu</p>
+          <p id="statMenunggu" class="text-2xl font-bold text-amber-600">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <p class="text-xs text-blue-600">Diproses</p>
+          <p id="statDiproses" class="text-2xl font-bold text-blue-600">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <p class="text-xs text-emerald-600">Selesai</p>
+          <p id="statSelesai" class="text-2xl font-bold text-emerald-600">0</p>
+        </div>
+      </div>
+
+      <!-- Kelola Laporan & Pengaduan Warga -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-slate-800">Daftar Pengajuan & Pengaduan Warga</h3>
+          <button id="btnRefreshAdmin" class="text-xs text-emerald-700 font-semibold hover:underline cursor-pointer">Muat Ulang</button>
+        </div>
+        <div id="tabelLaporanAdmin" class="space-y-3 text-sm"></div>
+      </div>
+
+      <!-- Tambah Layanan / Kategori Baru untuk CBF -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h3 class="text-base font-bold text-slate-800 mb-1">Tambah Layanan / Kategori Pengaduan Baru</h3>
+        <p class="text-xs text-slate-500 mb-4">Data yang ditambahkan akan langsung masuk ke perhitungan rekomendasi Content-Based Filtering.</p>
+
+        <form id="formTambahLayanan" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tipe</label>
+              <select id="newTipe" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="Administrasi">Administrasi</option>
+                <option value="Pengaduan">Pengaduan</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Layanan / Kategori</label>
+              <input type="text" id="newNama" required placeholder="Contoh: Surat Keterangan Pindah"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Deskripsi</label>
+            <textarea id="newDeskripsi" rows="2" required placeholder="Jelaskan kegunaan layanan atau jenis pengaduan..."
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kata Kunci (untuk CBF)</label>
+              <input type="text" id="newKataKunci" required placeholder="pindah domisili mutasi keluar"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Persyaratan</label>
+              <input type="text" id="newSyarat" required placeholder="KTP, KK, Pengantar RT/RW"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Estimasi Waktu</label>
+              <input type="text" id="newEstimasi" required placeholder="1 Hari Kerja"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <button type="submit"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2 rounded-xl text-sm cursor-pointer">
+            Simpan Layanan Baru
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="jsadmin.js"></script>
+</body>
+</html>
