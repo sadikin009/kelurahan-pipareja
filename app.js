@@ -11,7 +11,7 @@ async function muatLayanan() {
   const { data, error } = await db.from("layanan_kelurahan").select("*");
   if (error) {
     console.error("Gagal memuat layanan:", error);
-    alert("Gagal terhubung ke Supabase. Periksa URL dan Anon Key di js/app.js.");
+    alert("Error: " + error.message + " (Code: " + error.code + ")");
     return;
   }
   semuaLayanan = data || [];
