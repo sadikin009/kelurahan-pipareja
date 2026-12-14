@@ -1,6 +1,5 @@
-// GANTI DENGAN PROJECT URL & ANON KEY SUPABASE ANDA (SAMA SEPERTI DI js/app.js)
-const SUPABASE_URL = "TEMPEL_PROJECT_URL_ANDA_DI_SINI";
-const SUPABASE_ANON_KEY = "TEMPEL_ANON_KEY_ANDA_DI_SINI";
+const SUPABASE_URL = "https://glyopysszocwojboflff.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = "sb_publishable_7HY2P4FE3MrE6A_DKH2mvw_GkRGy3_Q";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
