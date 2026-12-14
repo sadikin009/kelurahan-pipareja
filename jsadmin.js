@@ -29,11 +29,14 @@ document.getElementById("formLogin").addEventListener("submit", async (e) => {
     .eq("password", password)
     .maybeSingle();
 
-  if (error || !data) {
-    alert("Username atau password salah!");
-    return;
-  }
-
+if (error) {
+  alert("Error koneksi: " + error.message);
+  return;
+}
+if (!data) {
+  alert("Username atau password salah!");
+  return;
+}
   sessionStorage.setItem("admin_pipareja", "true");
   cekSesiAdmin();
 });
