@@ -1,5 +1,5 @@
 const SUPABASE_URL = "https://glyopysszocwojboflff.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdseW9weXNzem9jd29qYm9mbGZmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzA4NzUsImV4cCI6MjExMjg0Njg3NX0.I9PZ8ZrPWRrwYkKx2u1YT_KvF_1kN3uMC4x0UzY_ujM";
+const SUPABASE_ANON_KEY = "sb_publishable_7HY2P4FE3MrE6A_DKH2mvw_GkRGy3_Q";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -16,7 +16,6 @@ function cekSesiAdmin() {
   }
 }
 
-// Proses Login Admin
 document.getElementById("formLogin").addEventListener("submit", async (e) => {
   e.preventDefault();
   const username = document.getElementById("loginUser").value.trim();
@@ -29,14 +28,15 @@ document.getElementById("formLogin").addEventListener("submit", async (e) => {
     .eq("password", password)
     .maybeSingle();
 
-if (error) {
-  alert("Error koneksi: " + error.message);
-  return;
-}
-if (!data) {
-  alert("Username atau password salah!");
-  return;
-}
+  if (error) {
+    alert("Error database: " + error.message);
+    return;
+  }
+  if (!data) {
+    alert("Username atau password salah!");
+    return;
+  }
+
   sessionStorage.setItem("admin_pipareja", "true");
   cekSesiAdmin();
 });
@@ -46,7 +46,6 @@ btnLogout.addEventListener("click", () => {
   location.reload();
 });
 
-// Muat semua laporan warga ke Dashboard Admin
 async function muatSemuaLaporan() {
   const wadah = document.getElementById("tabelLaporanAdmin");
   const { data, error } = await db
@@ -59,47 +58,58 @@ async function muatSemuaLaporan() {
     return;
   }
 
-  // Hitung statistik
   document.getElementById("statTotal").textContent = data.length;
   document.getElementById("statMenunggu").textContent = data.filter((d) => d.status === "Menunggu").length;
   document.getElementById("statDiproses").textContent = data.filter((d) => d.status === "Diproses").length;
   document.getElementById("statSelesai").textContent = data.filter((d) => d.status === "Selesai").length;
 
   if (data.length === 0) {
-    wadah.innerHTML = `<p class="text-slate-400 italic">Belum ada laporan warga yang masuk.</p>`;
+    wadah.innerHTML = `<p class="text-slate-400 italic">Belum ada pengajuan atau pengaduan warga.</p>`;
     return;
   }
 
   wadah.innerHTML = data
-    .map(
-      (item) => `
-      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="space-y-1">
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-slate-800">${item.rekomendasi_terpilih}</span>
-            <span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">Skor: ${item.skor_kemiripan}</span>
-          </div>
-          <p class="text-xs text-slate-600">
-            <strong>${item.nama_warga}</strong> • ${item.no_hp} • ${item.rt_rw}
-          </p>
-          <p class="text-xs text-slate-500 italic">"${item.keluhan_atau_kebutuhan}"</p>
-        </div>
+    .map((item) => {
+      let tombolKonfirmasi = "";
+      if (item.status === "Menunggu") {
+        tombolKonfirmasi = `
+          <button onclick="ubahStatus(${item.id}, 'Diproses')"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
+            ✓ Konfirmasi & Proses
+          </button>`;
+      } else if (item.status === "Diproses") {
+        tombolKonfirmasi = `
+          <button onclick="ubahStatus(${item.id}, 'Selesai')"
+            class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
+            ✓ Tandai Selesai
+          </button>`;
+      } else {
+        tombolKonfirmasi = `<span class="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">Selesai</span>`;
+      }
 
-        <div class="flex items-center gap-2">
-          <select onchange="ubahStatus(${item.id}, this.value)"
-            class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold">
-            <option value="Menunggu" ${item.status === "Menunggu" ? "selected" : ""}>Menunggu</option>
-            <option value="Diproses" ${item.status === "Diproses" ? "selected" : ""}>Diproses</option>
-            <option value="Selesai" ${item.status === "Selesai" ? "selected" : ""}>Selesai</option>
-          </select>
-          <button onclick="hapusLaporan(${item.id})"
-            class="bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
-            Hapus
-          </button>
+      return `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-slate-800">${item.rekomendasi_terpilih}</span>
+              <span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">Skor CBF: ${item.skor_kemiripan}</span>
+            </div>
+            <p class="text-xs text-slate-600">
+              <strong>${item.nama_warga}</strong> • ${item.no_hp} • ${item.rt_rw}
+            </p>
+            <p class="text-xs text-slate-500 italic">"${item.keluhan_atau_kebutuhan}"</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            ${tombolKonfirmasi}
+            <button onclick="hapusLaporan(${item.id})"
+              class="bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
+              Hapus
+            </button>
+          </div>
         </div>
-      </div>
-    `
-    )
+      `;
+    })
     .join("");
 }
 
@@ -110,14 +120,14 @@ window.ubahStatus = async function (id, statusBaru) {
     .eq("id", id);
 
   if (error) {
-    alert("Gagal mengubah status: " + error.message);
+    alert("Gagal konfirmasi: " + error.message);
     return;
   }
   muatSemuaLaporan();
 };
 
 window.hapusLaporan = async function (id) {
-  if (!confirm("Yakin ingin menghapus laporan ini?")) return;
+  if (!confirm("Yakin ingin menghapus data ini?")) return;
   const { error } = await db.from("laporan_warga").delete().eq("id", id);
   if (error) {
     alert("Gagal menghapus: " + error.message);
@@ -126,7 +136,6 @@ window.hapusLaporan = async function (id) {
   muatSemuaLaporan();
 };
 
-// Tambah Layanan / Kategori Baru
 document.getElementById("formTambahLayanan").addEventListener("submit", async (e) => {
   e.preventDefault();
   const payload = {

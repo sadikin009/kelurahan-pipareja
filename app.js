@@ -1,23 +1,20 @@
-// GANTI DUA BARIS INI DENGAN PROJECT URL & ANON KEY DARI SUPABASE ANDA
 const SUPABASE_URL = "https://glyopysszocwojboflff.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdseW9weXNzem9jd29qYm9mbGZmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzA4NzUsImV4cCI6MjExMjg0Njg3NX0.I9PZ8ZrPWRrwYkKx2u1YT_KvF_1kN3uMC4x0UzY_ujM";
+const SUPABASE_ANON_KEY = "sb_publishable_7HY2P4FE3MrE6A_DKH2mvw_GkRGy3_Q";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let semuaLayanan = [];
+let hasilCBFSekarang = [];
 
-// Ambil data layanan & pengaduan dari Supabase saat halaman dibuka
 async function muatLayanan() {
   const { data, error } = await db.from("layanan_kelurahan").select("*");
   if (error) {
-    console.error("Gagal memuat layanan:", error);
-    alert("Error: " + error.message + " (Code: " + error.code + ")");
+    alert("Error: " + error.message);
     return;
   }
   semuaLayanan = data || [];
 }
 
-// Ambil 5 laporan terbaru dari database
 async function muatLaporanTerbaru() {
   const wadah = document.getElementById("daftarLaporan");
   const { data, error } = await db
@@ -27,147 +24,140 @@ async function muatLaporanTerbaru() {
     .limit(5);
 
   if (error) {
-    wadah.innerHTML = `<p class="text-red-500">Gagal memuat riwayat laporan.</p>`;
+    wadah.innerHTML = `<p class="text-rose-500">Gagal memuat riwayat: ${error.message}</p>`;
     return;
   }
 
   if (!data || data.length === 0) {
-    wadah.innerHTML = `<p class="text-slate-400 italic">Belum ada laporan atau pengajuan yang masuk.</p>`;
+    wadah.innerHTML = `<p class="text-slate-400 italic">Belum ada pengajuan atau pengaduan yang masuk.</p>`;
     return;
   }
 
   wadah.innerHTML = data
-    .map(
-      (item) => `
-      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <p class="font-semibold text-slate-800">${item.rekomendasi_terpilih}</p>
-          <p class="text-xs text-slate-500">Oleh: ${item.nama_warga} (${item.rt_rw}) • "${item.keluhan_atau_kebutuhan}"</p>
-        </div>
-        <span class="self-start sm:self-center text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
-          ${item.status}
-        </span>
-      </div>
-    `
-    )
-    .join("");
-}
-
-// Proses tombol Cari Rekomendasi
-document.getElementById("formCari").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const teks = document.getElementById("inputKeluhan").value.trim();
-  const filter = document.getElementById("filterTipe").value;
-
-  const kandidat =
-    filter === "Semua"
-      ? semuaLayanan
-      : semuaLayanan.filter((item) => item.tipe === filter);
-
-  const hasil = hitungRekomendasiCBF(teks, kandidat);
-
-  const sectionHasil = document.getElementById("sectionHasil");
-  const daftar = document.getElementById("daftarRekomendasi");
-  const infoJumlah = document.getElementById("infoJumlahHasil");
-
-  sectionHasil.classList.remove("hidden");
-  infoJumlah.textContent = `${hasil.length} Rekomendasi Ditemukan`;
-
-  if (hasil.length === 0) {
-    daftar.innerHTML = `
-      <div class="bg-white p-5 rounded-xl border border-slate-200 text-sm text-slate-600">
-        Tidak ditemukan layanan yang cocok dengan kata kunci tersebut. Coba gunakan kata kunci yang lebih spesifik (misal: <em>domisili, sktm, lampu jalan, sampah, got</em>).
-      </div>
-    `;
-    return;
-  }
-
-  daftar.innerHTML = hasil
     .map((item) => {
-      const badgeWarna =
-        item.tipe === "Administrasi"
-          ? "bg-blue-100 text-blue-800"
-          : "bg-rose-100 text-rose-800";
+      let warnaStatus = "bg-amber-100 text-amber-800";
+      if (item.status === "Diproses") warnaStatus = "bg-blue-100 text-blue-800";
+      if (item.status === "Selesai") warnaStatus = "bg-emerald-100 text-emerald-800";
 
       return `
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${badgeWarna}">${item.tipe}</span>
-              <h4 class="text-base font-bold text-slate-800 mt-1">${item.nama_layanan}</h4>
-            </div>
-            <div class="text-right">
-              <span class="text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                Skor Kemiripan: ${item.skor.toFixed(4)}
-              </span>
-            </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p class="font-semibold text-slate-800">${item.rekomendasi_terpilih}</p>
+            <p class="text-xs text-slate-500">Oleh: ${item.nama_warga} (${item.rt_rw}) • "${item.keluhan_atau_kebutuhan}"</p>
           </div>
-
-          <p class="text-sm text-slate-600">${item.deskripsi}</p>
-
-          <div class="bg-slate-50 rounded-xl p-3 text-xs text-slate-600 space-y-1">
-            <p><strong>Persyaratan / Info:</strong> ${item.persyaratan}</p>
-            <p><strong>Estimasi Penyelesaian:</strong> ${item.estimasi_waktu}</p>
-            <p><strong>Kata Kunci Cocok:</strong> <span class="text-emerald-700 font-medium">${item.kataCocok.join(", ")}</span></p>
-          </div>
-
-          <button onclick="pilihLayanan('${item.nama_layanan.replace(/'/g, "\\'")}', ${item.skor.toFixed(4)})"
-            class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-xl text-sm transition cursor-pointer">
-            Ajukan / Laporkan Layanan Ini
-          </button>
+          <span class="self-start sm:self-center text-xs font-semibold px-2.5 py-1 rounded-full ${warnaStatus}">
+            ${item.status}
+          </span>
         </div>
       `;
     })
     .join("");
+}
+
+function tampilkanLayananTerpilih(item) {
+  const badge = document.getElementById("badgeTipeOtomatis");
+  badge.textContent = item.tipe;
+  badge.className =
+    item.tipe === "Administrasi"
+      ? "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800"
+      : "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800";
+
+  document.getElementById("judulRekomendasiOtomatis").textContent = item.nama_layanan;
+  document.getElementById("skorOtomatis").textContent = `Skor CBF: ${item.skor.toFixed(4)}`;
+  document.getElementById("syaratOtomatis").textContent = item.persyaratan;
+  document.getElementById("estimasiOtomatis").textContent = item.estimasi_waktu;
+  document.getElementById("kataCocokOtomatis").textContent = item.kataCocok.join(", ");
+
+  document.getElementById("hiddenRekomendasi").value = item.nama_layanan;
+  document.getElementById("hiddenSkor").value = item.skor.toFixed(4);
+}
+
+// Otomatis hitung CBF saat warga mengetik
+document.getElementById("inputKeluhan").addEventListener("input", (e) => {
+  const teks = e.target.value.trim();
+  const box = document.getElementById("boxRekomendasiOtomatis");
+
+  if (teks.length < 3 || semuaLayanan.length === 0) {
+    box.classList.add("hidden");
+    document.getElementById("hiddenRekomendasi").value = "";
+    return;
+  }
+
+  hasilCBFSekarang = hitungRekomendasiCBF(teks, semuaLayanan);
+
+  if (hasilCBFSekarang.length === 0) {
+    box.classList.add("hidden");
+    document.getElementById("hiddenRekomendasi").value = "Lainnya / Umum";
+    document.getElementById("hiddenSkor").value = "0";
+    return;
+  }
+
+  box.classList.remove("hidden");
+  tampilkanLayananTerpilih(hasilCBFSekarang[0]);
+
+  const wadahAlt = document.getElementById("wadahAlternatif");
+  const listAlt = document.getElementById("listAlternatif");
+  if (hasilCBFSekarang.length > 1) {
+    wadahAlt.classList.remove("hidden");
+    listAlt.innerHTML = hasilCBFSekarang
+      .slice(0, 3)
+      .map(
+        (alt, idx) => `
+        <button type="button" onclick="pilihAlternatif(${idx})"
+          class="text-xs bg-white hover:bg-emerald-100 border border-emerald-300 text-slate-700 px-2.5 py-1 rounded-lg cursor-pointer">
+          ${alt.nama_layanan} (${alt.skor.toFixed(2)})
+        </button>
+      `
+      )
+      .join("");
+  } else {
+    wadahAlt.classList.add("hidden");
+  }
 });
 
-// Tampilkan form pengisian data warga saat tombol Ajukan diklik
-window.pilihLayanan = function (namaLayanan, skor) {
-  document.getElementById("hiddenRekomendasi").value = namaLayanan;
-  document.getElementById("hiddenSkor").value = skor;
-  document.getElementById("labelLayananTerpilih").textContent = namaLayanan;
-  document.getElementById("sectionFormLaporan").classList.remove("hidden");
-  document.getElementById("sectionFormLaporan").scrollIntoView({ behavior: "smooth" });
+window.pilihAlternatif = function (idx) {
+  if (hasilCBFSekarang[idx]) {
+    tampilkanLayananTerpilih(hasilCBFSekarang[idx]);
+  }
 };
 
-document.getElementById("btnBatalLaporan").addEventListener("click", () => {
-  document.getElementById("sectionFormLaporan").classList.add("hidden");
-});
-
-// Kirim data laporan warga ke Supabase
-document.getElementById("formLaporan").addEventListener("submit", async (e) => {
+// Kirim langsung ke Supabase (1 kali klik)
+document.getElementById("formOtomatis").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = document.getElementById("btnKirimLaporan");
   btn.disabled = true;
   btn.textContent = "Mengirim...";
+
+  const rekomendasi = document.getElementById("hiddenRekomendasi").value || "Lainnya / Umum";
+  const skor = parseFloat(document.getElementById("hiddenSkor").value) || 0;
 
   const payload = {
     nama_warga: document.getElementById("namaWarga").value.trim(),
     no_hp: document.getElementById("noHp").value.trim(),
     rt_rw: document.getElementById("rtRw").value.trim(),
     keluhan_atau_kebutuhan: document.getElementById("inputKeluhan").value.trim(),
-    rekomendasi_terpilih: document.getElementById("hiddenRekomendasi").value,
-    skor_kemiripan: parseFloat(document.getElementById("hiddenSkor").value)
+    rekomendasi_terpilih: rekomendasi,
+    skor_kemiripan: skor,
+    status: "Menunggu"
   };
 
   const { error } = await db.from("laporan_warga").insert([payload]);
 
   btn.disabled = false;
-  btn.textContent = "Kirim ke Kelurahan";
+  btn.textContent = "Kirim Pengajuan / Pengaduan";
 
   if (error) {
-    alert("Gagal mengirim laporan: " + error.message);
+    alert("Gagal mengirim: " + error.message);
     return;
   }
 
-  alert("Berhasil! Pengajuan/pengaduan Anda telah tercatat di database Kelurahan Pipa Reja.");
-  document.getElementById("formLaporan").reset();
-  document.getElementById("sectionFormLaporan").classList.add("hidden");
+  alert("Terkirim! Pengajuan Anda otomatis masuk dan menunggu konfirmasi Admin Kelurahan.");
+  document.getElementById("formOtomatis").reset();
+  document.getElementById("boxRekomendasiOtomatis").classList.add("hidden");
   muatLaporanTerbaru();
 });
 
 document.getElementById("btnRefreshLaporan").addEventListener("click", muatLaporanTerbaru);
 
-// Jalankan saat halaman pertama kali dibuka
 muatLayanan();
 muatLaporanTerbaru();
