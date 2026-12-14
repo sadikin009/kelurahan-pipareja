@@ -5,6 +5,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let semuaLayanan = [];
 let hasilCBFSekarang = [];
+let daftarLaporanCache = [];
 
 async function muatLayanan() {
   const { data, error } = await db.from("layanan_kelurahan").select("*");
@@ -33,11 +34,21 @@ async function muatLaporanTerbaru() {
     return;
   }
 
+  daftarLaporanCache = data;
+
   wadah.innerHTML = data
-    .map((item) => {
+    .map((item, idx) => {
       let warnaStatus = "bg-amber-100 text-amber-800";
       if (item.status === "Diproses") warnaStatus = "bg-blue-100 text-blue-800";
       if (item.status === "Selesai") warnaStatus = "bg-emerald-100 text-emerald-800";
+
+      const tombolPDF =
+        item.status === "Diproses" || item.status === "Selesai"
+          ? `<button onclick="unduhSuratPDF(${idx})"
+               class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
+               Unduh Surat PDF
+             </button>`
+          : "";
 
       return `
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -45,9 +56,10 @@ async function muatLaporanTerbaru() {
             <p class="font-semibold text-slate-800">${item.rekomendasi_terpilih}</p>
             <p class="text-xs text-slate-500">Oleh: ${item.nama_warga} (${item.rt_rw}) • "${item.keluhan_atau_kebutuhan}"</p>
           </div>
-          <span class="self-start sm:self-center text-xs font-semibold px-2.5 py-1 rounded-full ${warnaStatus}">
-            ${item.status}
-          </span>
+          <div class="flex items-center gap-2 self-start sm:self-center">
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${warnaStatus}">${item.status}</span>
+            ${tombolPDF}
+          </div>
         </div>
       `;
     })
@@ -121,7 +133,7 @@ window.pilihAlternatif = function (idx) {
   }
 };
 
-// Kirim langsung ke Supabase (1 kali klik)
+// Kirim langsung ke Supabase
 document.getElementById("formOtomatis").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = document.getElementById("btnKirimLaporan");
@@ -154,58 +166,8 @@ document.getElementById("formOtomatis").addEventListener("submit", async (e) => 
   alert("Terkirim! Pengajuan Anda otomatis masuk dan menunggu konfirmasi Admin Kelurahan.");
   document.getElementById("formOtomatis").reset();
   document.getElementById("boxRekomendasiOtomatis").classList.add("hidden");
-  mlet daftarLaporanCache = [];
-
-async function muatLaporanTerbaru() {
-  const wadah = document.getElementById("daftarLaporan");
-  const { data, error } = await db
-    .from("laporan_warga")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(5);
-
-  if (error) {
-    wadah.innerHTML = `<p class="text-rose-500">Gagal memuat riwayat: ${error.message}</p>`;
-    return;
-  }
-
-  if (!data || data.length === 0) {
-    wadah.innerHTML = `<p class="text-slate-400 italic">Belum ada pengajuan atau pengaduan yang masuk.</p>`;
-    return;
-  }
-
-  daftarLaporanCache = data;
-
-  wadah.innerHTML = data
-    .map((item, idx) => {
-      let warnaStatus = "bg-amber-100 text-amber-800";
-      if (item.status === "Diproses") warnaStatus = "bg-blue-100 text-blue-800";
-      if (item.status === "Selesai") warnaStatus = "bg-emerald-100 text-emerald-800";
-
-      // Tombol Download PDF otomatis muncul jika sudah dikonfirmasi Admin (Diproses / Selesai)
-      const tombolPDF =
-        item.status === "Diproses" || item.status === "Selesai"
-          ? `<button onclick="unduhSuratPDF(${idx})"
-               class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
-               Unduh Surat PDF
-             </button>`
-          : "";
-
-      return `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <p class="font-semibold text-slate-800">${item.rekomendasi_terpilih}</p>
-            <p class="text-xs text-slate-500">Oleh: ${item.nama_warga} (${item.rt_rw}) • "${item.keluhan_atau_kebutuhan}"</p>
-          </div>
-          <div class="flex items-center gap-2 self-start sm:self-center">
-            <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${warnaStatus}">${item.status}</span>
-            ${tombolPDF}
-          </div>
-        </div>
-      `;
-    })
-    .join("");
-}
+  muatLaporanTerbaru();
+});
 
 // Fungsi Generate & Download Surat Resmi PDF
 window.unduhSuratPDF = function (idx) {
@@ -274,7 +236,11 @@ window.unduhSuratPDF = function (idx) {
   doc.setFont("times", "normal");
   doc.text("NIP. ........................................", 130, posisiTtd + 42);
 
-  // Download file PDF otomatis
   const namaFile = `Surat_${item.nama_warga.replace(/\s+/g, "_")}.pdf`;
   doc.save(namaFile);
-}
+};
+
+document.getElementById("btnRefreshLaporan").addEventListener("click", muatLaporanTerbaru);
+
+muatLayanan();
+muatLaporanTerbaru();
