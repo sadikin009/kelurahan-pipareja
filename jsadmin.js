@@ -1,5 +1,5 @@
 const SUPABASE_URL = "https://glyopysszocwojboflff.supabase.co/rest/v1/";
-const SUPABASE_ANON_KEY = "sb_publishable_7HY2P4FE3MrE6A_DKH2mvw_GkRGy3_Q";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdseW9weXNzem9jd29qYm9mbGZmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzA4NzUsImV4cCI6MjExMjg0Njg3NX0.I9PZ8ZrPWRrwYkKx2u1YT_KvF_1kN3uMC4x0UzY_ujM";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
